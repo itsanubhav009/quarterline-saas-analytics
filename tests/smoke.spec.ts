@@ -1,0 +1,96 @@
+import { expect, test } from "@playwright/test"
+
+test("overview: KPIs, trend with compare, waterfall, plan mix, cohorts", async ({ page }) => {
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Revenue overview")
+  await expect(page.getByTestId("kpi-mrr-value")).toHaveText(/^\$\d{2,3},\d{3}$/)
+  await expect(page.getByTestId("kpi-nrr-value")).toHaveText(/%$/)
+  await expect(page.locator('[data-testid="trend"] .recharts-area-curve')).toHaveCount(2) // MRR + previous period
+  await page.getByTestId("compare").click()
+  await expect(page.locator('[data-testid="trend"] .recharts-area-curve')).toHaveCount(1)
+  await expect(page).toHaveURL(/compare=0/)
+  await expect(page.getByTestId("waterfall")).toHaveAttribute("aria-label", /start \$[\d,]+, new \+\$/)
+  await expect(page.getByTestId("heatmap")).toBeVisible()
+  await expect(page.locator("footer")).toContainText("Quarterline is a Boolean Works product · booleanworks.com")
+})
+
+test("overview: changing the range updates the numbers and the URL", async ({ page }) => {
+  await page.goto("/")
+  const before = await page.getByTestId("movements").textContent()
+  await page.getByTestId("range").click()
+  await page.getByRole("option", { name: "Last 3 months" }).click()
+  await expect(page).toHaveURL(/range=3m/)
+  await expect(page.getByTestId("movements")).not.toHaveText(before!)
+  await expect(page.getByTestId("movements")).toContainText("Sep 26 – Nov 26")
+  await page.reload()
+  await expect(page.getByTestId("movements")).toContainText("Sep 26 – Nov 26")
+})
+
+test("customers: search, filter, sort, columns, CSV export, detail", async ({ page }) => {
+  await page.goto("/customers")
+  const summary = page.getByTestId("table-summary")
+  await expect(summary).toContainText(/\d+ customers/)
+  await expect(page.getByTestId("customer-row")).toHaveCount(25)
+  // Sorted by MRR descending by default
+  const mrrs = await page.getByTestId("customer-row").locator("td:nth-child(3)").allTextContents()
+  const nums = mrrs.map((m) => Number(m.replace(/[$,]/g, "")))
+  expect(nums).toEqual([...nums].sort((a, b) => b - a))
+  await page.getByTestId("status-churned").click()
+  await expect(page.getByTestId("customer-row").first()).toContainText("Churned")
+  await page.getByTestId("status-all").click()
+  await page.getByTestId("plan-filter").click()
+  await page.getByRole("menuitemcheckbox", { name: "Scale" }).click()
+  await page.keyboard.press("Escape")
+  for (const t of await page.getByTestId("customer-row").locator("td:nth-child(2)").allTextContents()) expect(t).toBe("Scale")
+  await page.getByTestId("columns").click()
+  await page.getByRole("menuitemcheckbox", { name: "Country" }).click()
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("columnheader", { name: "Country" })).toHaveCount(0)
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-csv").click()])
+  expect(download.suggestedFilename()).toMatch(/^quarterline-customers-\d+\.csv$/)
+  const chunks: Buffer[] = []
+  for await (const c of await download.createReadStream()) chunks.push(c as Buffer)
+  const lines = Buffer.concat(chunks).toString().trim().split("\n")
+  expect(lines[0]).toContain("mrr")
+  expect(lines[0]).not.toContain("country")
+  expect(lines.slice(1).every((l) => l.includes(",Scale,"))).toBe(true)
+  await page.getByTestId("customer-search").fill("zzzz-no-match")
+  await expect(page.getByText("No customers match these filters.")).toBeVisible()
+  await page.getByTestId("customer-search").fill("")
+  await page.getByTestId("customer-row").first().click()
+  await expect(page).toHaveURL(/\/customers\/cus_/)
+  await expect(page.getByTestId("timeline").locator("li").first()).toBeVisible()
+})
+
+test("cohorts: logo and revenue retention heatmaps", async ({ page }) => {
+  await page.goto("/cohorts")
+  await expect(page.getByTestId("heatmap")).toBeVisible()
+  const logo = await page.getByTestId("avg-m12").textContent()
+  await page.getByTestId("metric-revenue").click()
+  await expect(page).toHaveURL(/metric=revenue/)
+  await expect(page.getByTestId("avg-m12")).not.toHaveText(logo!)
+})
+
+test("settings: Stripe shows not connected and the test explains why", async ({ page }) => {
+  await page.goto("/settings")
+  await expect(page.getByTestId("stripe-state")).toContainText(/Not connected|Key configured/)
+  await page.getByTestId("stripe-test").click()
+  await expect(page.getByTestId("stripe-result")).toBeVisible()
+})
+
+test("command menu jumps to a customer; theme toggles", async ({ page }) => {
+  await page.goto("/")
+  await page.getByTestId("cmdk-open").click()
+  await page.keyboard.type("Silverflow")
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/customers\/cus_/)
+  await expect(page.getByTestId("customer-name")).toContainText("Silverflow")
+  const before = await page.evaluate(() => document.documentElement.classList.contains("dark"))
+  await page.getByTestId("theme-toggle").click()
+  expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(!before)
+})
+
+test("unknown pages and customers return 404", async ({ page }) => {
+  expect((await page.goto("/nope"))?.status()).toBe(404)
+  expect((await page.goto("/customers/cus_doesnotexist"))?.status()).toBe(404)
+})

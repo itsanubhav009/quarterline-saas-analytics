@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Quarterline cover</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=block" rel="stylesheet" />
+<style>
+  :root { --bg: #f4f4f5; --ink: #09090b; --muted: #63636b; --line: #d4d4d8; --indigo: #4f46e5; --indigo-ink: #4338ca; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100%; height: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: Inter, sans-serif; font-feature-settings: "tnum" 1, "cv11" 1; overflow: hidden; position: relative; }
+  body::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 80px 80px; opacity: .45; }
+  .mono { font-family: "JetBrains Mono", monospace; }
+  .label { font: 500 13px "JetBrains Mono", monospace; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .sheet { position: absolute; z-index: 2; background: #fff; border: 1px solid var(--line); box-shadow: 0 30px 70px -40px rgba(9,9,11,.45); }
+  .sheet img { display: block; width: 100%; }
+  .sheet .cap { display: flex; justify-content: space-between; padding: 8px 12px; border-top: 1px solid var(--line); font: 12px "JetBrains Mono", monospace; color: var(--muted); }
+  .phone { position: absolute; z-index: 3; padding: 8px; border-radius: 40px; background: #18181b; box-shadow: 0 40px 80px -36px rgba(9,9,11,.7); }
+  .phone img { display: block; width: 100%; border-radius: 33px; }
+  .fig { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: baseline; }
+  .fig b { font-weight: 600; font-size: 40px; letter-spacing: -.03em; }
+  .fig span { font: 13px "JetBrains Mono", monospace; color: var(--muted); }
+  .z { position: relative; z-index: 2; }
+</style>
+</head>
+<body>
+<script>
+const q = new URLSearchParams(location.search)
+const mode = q.get("mode") || "cover"
+const S = (n) => `../screenshots/${n}.png`
+const sheet = (img, style, l = "", r = "") => `<div class="sheet" style="${style}"><img src="${S(img)}">${l || r ? `<div class="cap"><span>${l}</span><span>${r}</span></div>` : ""}</div>`
+const phone = (img, style) => `<div class="phone" style="${style}"><img src="${S(img)}"></div>`
+const logo = (size = 30) => `<span style="display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:${size}px;letter-spacing:-.02em"><svg viewBox="0 0 20 20" width="${size}" height="${size}"><rect width="20" height="20" rx="4" fill="#09090b"/><path d="M5 15V5a10 10 0 0 1 10 10z" fill="#6366f1"/><path d="M5 15v-5a5 5 0 0 1 5 5z" fill="#c7d2fe"/></svg>Quarterline</span>`
+const head = (n, title, sub) => `
+  <div class="z" style="position:absolute;left:96px;top:80px;right:96px">
+    <div style="display:flex;justify-content:space-between;align-items:center">${logo(26)}<p class="label">Sheet ${n} · booleanworks.com</p></div>
+    <h1 style="font-size:66px;line-height:1.04;letter-spacing:-.035em;font-weight:600;margin-top:34px">${title}</h1>
+    <p style="font-size:22px;line-height:1.45;margin-top:12px;color:#3f3f46;max-width:1150px">${sub}</p>
+  </div>`
+let html = ""
+if (mode === "cover") {
+  html = `
+  <div class="z" style="position:absolute;left:80px;top:80px;width:440px">
+    ${logo(34)}
+    <p class="label" style="margin-top:30px">SaaS revenue analytics</p>
+    <h1 style="font-size:52px;line-height:1.02;letter-spacing:-.04em;font-weight:600;margin-top:14px">Every revenue number, traceable.</h1>
+    <div class="fig" style="margin-top:30px;border-top:1px solid var(--line);padding-top:20px">
+      <b>MRR</b><span>movements waterfall</span>
+      <b>NRR</b><span>trailing 12 months</span>
+      <b>Cohorts</b><span>logo + revenue heatmap</span>
+    </div>
+    <p style="font-size:17px;line-height:1.5;margin-top:24px;color:#3f3f46">Tremor charts, shadcn/ui on Base UI, TanStack Table. Metric maths in pure, unit-tested functions.</p>
+  </div>
+  ${sheet("desktop-overview", "left:580px;top:80px;width:940px")}
+  ${sheet("desktop-overview-dark", "left:740px;top:640px;width:780px")}
+  ${phone("mobile-overview", "left:470px;top:720px;width:240px")}`
+} else if (mode === "fiverr" || mode === "og") {
+  const og = mode === "og"
+  html = `
+  <div class="z" style="position:absolute;left:56px;top:${og ? 64 : 78}px;width:${og ? 400 : 440}px">
+    ${logo(og ? 28 : 30)}
+    <h1 style="font-size:${og ? 44 : 50}px;line-height:1.04;letter-spacing:-.04em;font-weight:600;margin-top:24px">SaaS revenue analytics dashboard</h1>
+    <p style="font-size:${og ? 18 : 20}px;line-height:1.5;margin-top:18px;color:#3f3f46">MRR, ARR, NRR, churn, cohorts and customers, in light and dark.</p>
+  </div>
+  ${sheet("desktop-overview-dark", `left:${og ? 500 : 540}px;top:${og ? 64 : 78}px;width:${og ? 660 : 700}px`)}
+  ${phone("mobile-overview", `left:${og ? 430 : 470}px;top:${og ? 250 : 300}px;width:${og ? 170 : 200}px;padding:6px;border-radius:30px`)}`
+} else if (mode === "dribbble") {
+  html = `
+  <div style="position:absolute;inset:0;background:#09090b"></div>
+  <div class="z" style="position:absolute;left:84px;top:80px;right:84px;display:flex;justify-content:space-between;align-items:center;color:#fafafa">${logo(28).replace('fill="#09090b"', 'fill="#27272a"')}<p class="label" style="color:#a1a1aa">MRR · NRR · churn · ARPU</p></div>
+  <img class="z" src="${S("detail-kpis-dark")}" style="position:absolute;left:84px;top:170px;width:1432px;border:1px solid #27272a">
+  <img class="z" src="${S("detail-trend-dark")}" style="position:absolute;left:84px;top:360px;width:1432px;border:1px solid #27272a">`
+} else if (mode === "frame") {
+  html = `${head(q.get("n"), q.get("title"), q.get("sub"))}${sheet(q.get("shot"), "left:96px;top:330px;width:1408px")}`
+} else if (mode === "phones") {
+  const shots = (q.get("shots") || "").split(",")
+  html = `${head(q.get("n"), q.get("title"), q.get("sub"))}${shots.map((s, i) => phone(s, `left:${240 + i * 410}px;top:${i === 1 ? 340 : 390}px;width:320px`)).join("")}`
+}
+document.body.insertAdjacentHTML("beforeend", html)
+</script>
+</body>
+</html>
