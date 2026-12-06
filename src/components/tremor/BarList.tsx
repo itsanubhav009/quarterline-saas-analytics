@@ -58,7 +58,6 @@ function BarListInner<T>(
     <div
       ref={forwardedRef}
       className={cx("flex justify-between space-x-6", className)}
-      aria-sort={sortOrder}
       tremor-id="tremor-raw"
       {...props}
     >

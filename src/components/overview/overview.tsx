@@ -1,6 +1,5 @@
 "use client"
 
-import { useMemo } from "react"
 import Link from "next/link"
 import { AreaChart } from "@/components/tremor/AreaChart"
 import { DonutChart } from "@/components/tremor/DonutChart"
@@ -8,12 +7,12 @@ import { BarList } from "@/components/tremor/BarList"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { Heatmap } from "@/components/heatmap"
-import { customers, events, LAST_MONTH } from "@/lib/data"
-import { activeAt, arpu, cohorts, kpisAt, logoChurnRate, movements, mrrAt, mrrSeries, nrr, pctChange, revenueByPlan } from "@/lib/metrics/compute"
-import { plans } from "@/lib/metrics/generate"
-import { monthLabel, monthRange, shiftMonth } from "@/lib/metrics/months"
-import type { Movements, PlanId } from "@/lib/metrics/types"
+import { pctChange } from "@/lib/metrics/compute"
+import { LAST_MONTH } from "@/lib/metrics/generate"
+import { monthLabel } from "@/lib/metrics/months"
 import { RANGES, rangeLabel, resolveRange, type RangeKey } from "@/lib/ranges"
+import type { OverviewData, RecentEvent } from "@/lib/overview-data"
+import { WhenVisible } from "@/components/when-visible"
 import { useUrlParam } from "@/lib/use-url-param"
 import { money, moneyCompact, pct, signedMoney } from "@/lib/format"
 import { KpiCard } from "./kpi-card"
@@ -34,36 +33,16 @@ function Panel({ title, sub, action, children, className = "", testId }: { title
   )
 }
 
-export function Overview() {
+export function Overview({ all, recent }: { all: Record<RangeKey, OverviewData>; recent: RecentEvent[] }) {
   const [range, setRange] = useUrlParam<RangeKey>("range", "12m", RANGES)
   const [cmp, setCmp] = useUrlParam<"1" | "0">("compare", "1", ["1", "0"])
   const r = resolveRange(range)
   const compare = cmp === "1" && r.comparable
-
-  const data = useMemo(() => {
-    const k = kpisAt(customers, events, r.end)
-    const kPrev = kpisAt(customers, events, r.prevEnd)
-    const series = mrrSeries(events, r.months)
-    const prevSeries = r.comparable ? mrrSeries(events, monthRange(r.prevStart, r.prevEnd)) : []
-    const nrrS = r.months.map((m) => nrr(customers, m))
-    const churnS = r.months.map((m) => logoChurnRate(customers, m))
-    const arpuS = r.months.map((m, i) => arpu(series[i], activeAt(customers, m)))
-    const total: Movements = { new: 0, expansion: 0, contraction: 0, churned: 0, reactivation: 0, net: 0 }
-    const monthly = r.months.map((m) => {
-      const mv = movements(events, m)
-      for (const key of Object.keys(total) as (keyof Movements)[]) total[key] += mv[key]
-      return { month: m, ...mv, mrr: mrrAt(events, m) }
-    })
-    const byPlan = revenueByPlan(customers, r.end)
-    const planCustomers = (p: PlanId) => customers.filter((c) => c.status === "active" && c.plan === p).length
-    const cohortMonths = monthRange(shiftMonth(r.end, -11), r.end)
-    const recent = events.filter((e) => e.month === LAST_MONTH && e.type !== "opening").sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 7)
-    return { k, kPrev, series, prevSeries, nrrS, churnS, arpuS, total, monthly, byPlan, planCustomers, cohortRows: cohorts(customers, cohortMonths, r.end, "logo"), recent, startMrr: mrrAt(events, r.prevEnd) }
-  }, [r.end, r.prevEnd, r.prevStart, r.comparable, r.months])
+  const data = all[range]
 
   const chartData = r.months.map((m, i) => ({ month: monthLabel(m), MRR: data.series[i], ...(compare ? { "Previous period": data.prevSeries[i] } : {}) }))
   const changeLabel = r.comparable || range !== "24m" ? `vs ${monthLabel(r.prevEnd, true)}` : "vs opening"
-  const planRows = (Object.keys(plans) as PlanId[]).map((p) => ({ name: plans[p].name, value: data.byPlan[p] }))
+  const planRows = data.byPlan.map((p) => ({ name: p.name, value: p.value }))
   const growth = pctChange(data.k.mrr, data.startMrr)
 
   return (
@@ -99,19 +78,19 @@ export function Overview() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Panel title="MRR trend" sub={`${rangeLabel[range]} · ${growth >= 0 ? "+" : ""}${pct(growth)} over the period`} testId="trend">
-          <AreaChart className="h-64" data={chartData} index="month" categories={compare ? ["MRR", "Previous period"] : ["MRR"]} colors={["indigo", "zinc"]} valueFormatter={(v) => moneyCompact(v)} yAxisWidth={60} fill="gradient" showLegend={compare} legendPosition="right" autoMinValue />
+          <WhenVisible className="h-64" label="Loading chart"><AreaChart className="h-64" data={chartData} index="month" categories={compare ? ["MRR", "Previous period"] : ["MRR"]} colors={["indigo", "zinc"]} valueFormatter={(v) => moneyCompact(v)} yAxisWidth={60} fill="gradient" showLegend={compare} legendPosition="right" autoMinValue /></WhenVisible>
         </Panel>
         <Panel title="MRR movements" sub={`${monthLabel(r.start)} – ${monthLabel(r.end)} · net ${signedMoney(data.total.net)}`} testId="movements">
-          <Waterfall start={data.startMrr} end={data.k.mrr} mv={data.total} />
+          <WhenVisible className="h-64" label="Loading chart"><Waterfall start={data.startMrr} end={data.k.mrr} mv={data.total} /></WhenVisible>
         </Panel>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr] xl:grid-cols-[1fr_1.6fr]">
         <Panel title="Revenue by plan" sub={`MRR in ${monthLabel(r.end, true)}`} testId="by-plan">
           <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
-            <DonutChart className="mx-auto h-40 w-40" data={planRows} category="name" value="value" colors={["indigoSoft", "indigo", "zinc"]} valueFormatter={(v) => moneyCompact(v)} showLabel label={moneyCompact(data.k.mrr)} />
+            <WhenVisible className="mx-auto h-40 w-40" label="Loading chart"><DonutChart className="mx-auto h-40 w-40" data={planRows} category="name" value="value" colors={["indigoSoft", "indigo", "zinc"]} valueFormatter={(v) => moneyCompact(v)} showLabel label={moneyCompact(data.k.mrr)} /></WhenVisible>
             <div>
-              <BarList data={planRows.map((p, i) => ({ ...p, name: `${p.name} · ${data.planCustomers((Object.keys(plans) as PlanId[])[i])} customers` }))} valueFormatter={(v) => money(v)} />
+              <BarList data={data.byPlan.map((p) => ({ name: `${p.name} · ${p.customers} customers`, value: p.value }))} valueFormatter={(v) => money(v)} />
             </div>
           </div>
         </Panel>
@@ -155,12 +134,11 @@ export function Overview() {
         </Panel>
         <Panel title={`Largest changes in ${monthLabel(LAST_MONTH, true)}`} testId="recent">
           <ul className="divide-y divide-border">
-            {data.recent.map((e, i) => {
-              const c = customers.find((x) => x.id === e.customerId)!
+            {recent.map((e, i) => {
               return (
                 <li key={`${e.customerId}-${i}`} className="flex items-center justify-between gap-3 py-2">
                   <div className="min-w-0">
-                    <Link href={`/customers/${c.id}`} className="block truncate text-[0.8125rem] font-medium hover:underline">{c.name}</Link>
+                    <Link href={`/customers/${e.customerId}`} className="block truncate text-[0.8125rem] font-medium hover:underline">{e.name}</Link>
                     <p className="truncate text-xs text-muted-foreground">{e.note}</p>
                   </div>
                   <span className={`tabular shrink-0 text-xs font-medium ${e.delta >= 0 ? "text-up" : "text-down"}`}>{signedMoney(e.delta)}</span>

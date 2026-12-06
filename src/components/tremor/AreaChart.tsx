@@ -256,11 +256,13 @@ const Legend = React.forwardRef<HTMLOListElement, LegendProps>((props, ref) => {
   return (
     <ol
       ref={ref}
+      role="presentation" // Quarterline a11y fix: the <li> items sit in the inner role="list" div
       className={cx("relative overflow-hidden", className)}
       {...other}
     >
       <div
         ref={scrollableRef}
+        role="list"
         tabIndex={0}
         className={cx(
           "flex h-full",

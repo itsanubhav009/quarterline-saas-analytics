@@ -1,11 +1,11 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { MagnifyingGlassIcon } from "@phosphor-icons/react"
 import { Button } from "@/components/ui/button"
 import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from "@/components/ui/command"
-import { customers } from "@/lib/data"
+import type { Customer } from "@/lib/metrics/types"
 import { money } from "@/lib/format"
 import { useTheme } from "./theme-toggle"
 
@@ -13,7 +13,16 @@ export function CommandMenu() {
   const [open, setOpen] = useState(false)
   const router = useRouter()
   const { toggle } = useTheme()
-  const top = useMemo(() => [...customers].sort((a, b) => b.mrr - a.mrr), [])
+  const [top, setTop] = useState<Customer[]>([])
+  // The dataset is only loaded when the menu first opens, so pages don't pay for it at hydration.
+  useEffect(() => {
+    if (!open || top.length) return
+    let live = true
+    void import("@/lib/data").then(({ customers }) => live && setTop([...customers].sort((a, b) => b.mrr - a.mrr)))
+    return () => {
+      live = false
+    }
+  }, [open, top.length])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
