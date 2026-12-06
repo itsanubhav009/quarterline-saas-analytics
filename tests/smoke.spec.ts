@@ -82,6 +82,7 @@ test("command menu jumps to a customer; theme toggles", async ({ page }) => {
   await page.goto("/")
   await page.getByTestId("cmdk-open").click()
   await page.keyboard.type("Silverflow")
+  await expect(page.getByRole("option", { name: /Silverflow Learning/ })).toBeVisible()
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(/\/customers\/cus_/)
   await expect(page.getByTestId("customer-name")).toContainText("Silverflow")

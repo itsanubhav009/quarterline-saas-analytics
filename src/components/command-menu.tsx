@@ -60,6 +60,7 @@ export function CommandMenu() {
             <CommandItem onSelect={() => { toggle(); setOpen(false) }}>Toggle dark mode<CommandShortcut>theme</CommandShortcut></CommandItem>
           </CommandGroup>
           <CommandGroup heading="Customers">
+            {top.length === 0 && <p className="px-2 py-2 text-xs text-muted-foreground" role="status">Loading customers…</p>}
             {top.map((c) => (
               <CommandItem key={c.id} value={`${c.name} ${c.domain} ${c.id}`} onSelect={() => go(`/customers/${c.id}`)}>
                 <span className="truncate">{c.name}</span>
