@@ -30,7 +30,15 @@ async function prep(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {})
   await page.addStyleTag({ content: "nextjs-portal{display:none!important} *{caret-color:transparent!important}" })
   await page.evaluate(() => document.fonts.ready)
-  await page.waitForTimeout(700)
+  // Charts mount when they near the viewport, so walk the page once before capturing.
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight / 2) {
+      window.scrollTo(0, y)
+      await new Promise((r) => setTimeout(r, 120))
+    }
+    window.scrollTo(0, 0)
+  })
+  await page.waitForTimeout(900)
 }
 const shot = async (page: Page, name: string, full = false) => {
   await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: full })
